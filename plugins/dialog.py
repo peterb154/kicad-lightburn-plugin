@@ -18,17 +18,48 @@ TIPS = {
               "relative path is taken as relative to the board file -- not to "
               "wherever KiCad was launched from. Existing files with the same "
               "names are overwritten.",
-    "offset": "How far the isolation moat is grown outward from the copper "
-              "edge, in millimetres.\n\n"
-              "This is the knob for your laser kerf -- it does not touch the "
-              "board file, so you can retune it between burns without a "
-              "round trip through KiCad. 0.20mm is a reasonable start; "
-              "increase it if adjacent traces are still bridging.",
-    "margin": "How far the burn region extends past the board outline, in "
+    "offset": "How far the moat is held back from the copper edge, in "
               "millimetres.\n\n"
-              "Only used when Invert is on: it sizes the rectangle the copper "
-              "is subtracted from, so the moat continues a little way beyond "
-              "the edge of the board rather than stopping exactly at it.",
+              "The moat is every part of the copper plane that is not a "
+              "trace, not a thin ring: the board rectangle with the trace "
+              "shapes punched out. This offset grows those shapes before "
+              "they are punched out, so the burn stops short of the trace "
+              "instead of eating into it.\n\n"
+              "This is the knob for your laser kerf -- the beam ablates "
+              "wider than the line it follows. It does not touch the board "
+              "file, so you can retune it between burns without a round "
+              "trip through KiCad. 0.20mm is a reasonable start. Increase "
+              "it if traces come out thin or vanish; decrease it if "
+              "adjacent traces are still bridging, because a bigger offset "
+              "narrows the gap that gets cleared.",
+    "margin": "How far the burn region extends past the frame edge, in "
+              "millimetres.\n\n"
+              "It sizes the rectangle the copper is subtracted from. At 0.0 "
+              "the moat stops exactly at the frame edge; raise it to carry "
+              "the moat past that edge.\n\n"
+              "Negative values pull the frame inward, which is the way to "
+              "clear the last sliver at the rim when the frame follows the "
+              "copper. -0.10 is usually enough.",
+    "frame_cu": "Size the frame from the copper itself instead of the board "
+                "outline.\n\n"
+                "KiCad clips a ground pour back from Edge.Cuts -- typically "
+                "0.25mm -- so a board-sized frame leaves that bare rim in the "
+                "burn region and the laser traces a hairline rectangle round "
+                "the board for nothing. Sizing the frame from the copper "
+                "makes the moat stop where the copper stops.\n\n"
+                "Keep Frame margin slightly negative. The frame is a "
+                "rectangle and the dilated copper has rounded corners, so at "
+                "0.00 the two coincide along the straight edges and leave a "
+                "zero-width ring at the rim -- which still burns. -0.10 "
+                "clears it.\n\n"
+                "The board outline is unaffected: Edge.Cuts is still plotted "
+                "from the real outline, and hole classification still uses "
+                "it. This only moves the rectangle the copper is subtracted "
+                "from.\n\n"
+                "For POURED boards. On bare laminate the copper extent is "
+                "just the trace bbox, and a negative margin then leaves an "
+                "un-ablated band at the rim that can bridge the outermost "
+                "traces. Use the board-outline frame there.",
     "front":  "Export the front copper layer (F.Cu).",
     "back":   "Export the back copper layer (B.Cu), mirrored about X=0.\n\n"
               "X=0 is the drill/place origin, so the artwork matches a "
@@ -68,7 +99,8 @@ TIPS = {
     "mode_iso": "Ablate the copper BETWEEN the traces, leaving the traces "
                 "standing. This is the direct-ablation route and produces a "
                 "finished board straight off the laser.\n\n"
-                "The moat offset above controls how wide those gaps are cut.",
+                "The moat offset above holds those cuts back from the copper "
+                "edge, so a bigger offset means narrower gaps.",
     "mode_pos": "Ablate the trace shapes themselves, producing positive "
                 "artwork rather than the gaps.\n\n"
                 "This is for the fallback route: spray the board black, "
@@ -133,10 +165,20 @@ class SettingsDialog(wx.Dialog):
         lbl_mar = wx.StaticText(self, label="Frame margin (mm)")
         lbl_mar.SetToolTip(TIPS["margin"])
         grid.Add(lbl_mar, 0, wx.ALIGN_CENTER_VERTICAL)
-        self.margin = wx.SpinCtrlDouble(self, min=0.0, max=10.0, inc=0.5, initial=1.0)
-        self.margin.SetDigits(1)
+        self.margin = wx.SpinCtrlDouble(self, min=-5.0, max=10.0, inc=0.1,
+                                        initial=-0.10)
+        self.margin.SetDigits(2)
         _tip(self.margin, TIPS["margin"])
         grid.Add(self.margin)
+
+        lbl_fcu = wx.StaticText(self, label="Frame")
+        lbl_fcu.SetToolTip(TIPS["frame_cu"])
+        grid.Add(lbl_fcu, 0, wx.ALIGN_CENTER_VERTICAL)
+        self.frame_cu = wx.CheckBox(
+            self, label="Follow the copper, not the board outline")
+        self.frame_cu.SetValue(True)
+        self.frame_cu.SetToolTip(TIPS["frame_cu"])
+        grid.Add(self.frame_cu)
         pane.Add(grid, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 10)
 
         box = wx.StaticBoxSizer(wx.VERTICAL, self, "Layers")
@@ -158,8 +200,12 @@ class SettingsDialog(wx.Dialog):
             box.Add(ctrl, 0, wx.ALL, 3)
         self.front.SetValue(True)
         self.back.SetValue(True)
+        self.drills.SetValue(True)
+        self.cuts.SetValue(True)
         self.maskf.SetValue(True)
         self.maskb.SetValue(True)
+        self.silkf.SetValue(True)
+        self.silkb.SetValue(True)
         pane.Add(box, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 10)
 
         mode = wx.StaticBoxSizer(wx.VERTICAL, self, "What the laser burns on the copper layer")
@@ -210,7 +256,9 @@ class SettingsDialog(wx.Dialog):
     def values(self):
         return dict(
             outdir=self.dir_ctrl.GetValue(), offset_mm=self.offset.GetValue(),
-            margin_mm=self.margin.GetValue(), do_front=self.front.GetValue(),
+            margin_mm=self.margin.GetValue(),
+            frame_to_copper=self.frame_cu.GetValue(),
+            do_front=self.front.GetValue(),
             do_back=self.back.GetValue(), invert=self.mode_iso.GetValue(),
             do_drills=self.drills.GetValue(), do_cuts=self.cuts.GetValue(),
             do_registration=self.reg.GetValue(),

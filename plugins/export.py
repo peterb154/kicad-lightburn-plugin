@@ -28,13 +28,15 @@ SILKS = {"F.Cu": pcbnew.F_SilkS, "B.Cu": pcbnew.B_SilkS}
 
 
 class Options(object):
-    def __init__(self, outdir, offset_mm=0.20, margin_mm=1.0, do_front=True,
+    def __init__(self, outdir, offset_mm=0.20, margin_mm=0.0,
+                 frame_to_copper=False, do_front=True,
                  do_back=True, invert=True, do_drills=False, do_cuts=False,
                  do_registration=False, do_mask_f=False, do_mask_b=False,
                  do_silk_f=False, do_silk_b=False, keep_intermediates=False):
         self.outdir = outdir
         self.offset_mm = offset_mm
         self.margin_mm = margin_mm
+        self.frame_to_copper = frame_to_copper
         self.do_front = do_front
         self.do_back = do_back
         self.invert = invert
@@ -71,10 +73,30 @@ def _positive_layer(board, layer_id, work, tag, purpose, mirror, produced,
 
 def _build(board, opt, work, log):
     """Produce every SVG inside `work`. Returns (finals, all_files)."""
-    frame = plot.board_frame_mm(board, opt.margin_mm)
+    # The board outline bbox, with no margin applied. This is what decides
+    # which holes lie outside the board, so it must not move when the frame
+    # options do.
+    board_bbox = plot.board_frame_mm(board)
+    frame = None if opt.frame_to_copper \
+        else plot.board_frame_mm(board, opt.margin_mm)
     ax, ay = plot.aux_origin_mm(board)
-    log("Board frame %.2f x %.2f mm; aux origin %.3f, %.3f mm"
-        % (frame[2], frame[3], ax, ay))
+    if frame is None:
+        log("Board %.2f x %.2f mm; frame follows the copper (margin %.2f mm); "
+            "aux origin %.3f, %.3f mm"
+            % (board_bbox[2], board_bbox[3], opt.margin_mm, ax, ay))
+        if opt.margin_mm >= 0:
+            # The frame is a rectangle; the dilated copper has rounded
+            # corners. At margin 0 they coincide along the straight edges and
+            # the leftover is a zero-width ring that still burns.
+            log("  NOTE: a copper-sized frame needs a negative margin to "
+                "clear the rim; at %.2f mm a hairline ring survives."
+                % opt.margin_mm)
+        else:
+            log("  NOTE: assumes a pour reaching the rim. On bare laminate "
+                "a negative margin can leave copper at the copper extent.")
+    else:
+        log("Board frame %.2f x %.2f mm; aux origin %.3f, %.3f mm"
+            % (frame[2], frame[3], ax, ay))
 
     cuts_svg = plot.plot_layer(board, pcbnew.Edge_Cuts, work, "Edge_Cuts") \
         if opt.do_cuts else None
@@ -93,10 +115,11 @@ def _build(board, opt, work, log):
         art = os.path.join(work, "%s_%s.svg"
                            % (tag, "iso" if opt.invert else "positive"))
         fr = frame
-        if mirror:
-            fr = (-(frame[0] + frame[2]), frame[1], frame[2], frame[3])
+        if fr is not None and mirror:
+            fr = (-(fr[0] + fr[2]), fr[1], fr[2], fr[3])
         st = transform.isolate(raw, art, opt.offset_mm,
                                frame_rect=fr if opt.invert else None,
+                               margin_mm=opt.margin_mm,
                                invert=opt.invert, mirror=mirror)
         log("%s: %s, %d subpaths (%d copper islands)"
             % (name, "isolation" if opt.invert else "positive copper",
@@ -115,7 +138,7 @@ def _build(board, opt, work, log):
             if extra:
                 srcs.append((purpose, extra))
         if opt.do_drills or opt.do_registration:
-            inside, reg = drills.partition(board, frame)
+            inside, reg = drills.partition(board, board_bbox)
             if opt.do_drills and inside:
                 d, n = drills.write_svg(board, raw,
                                         os.path.join(work, tag + "_drills.svg"),
