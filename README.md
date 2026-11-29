@@ -12,8 +12,19 @@ Built for a ComMarker Omni XE (355nm UV galvo) driven from LightBurn.
    one shape per segment and pad. `object-stroke-to-path` gives them real
    outlines, then `path-union` collapses them into a single path.
 2. **Dilate** — grows the copper outward by the moat offset (default 0.20mm).
-3. **Frame** — injects a board-sized rect at the bottom of the z-order.
+3. **Frame** — injects a rect at the bottom of the z-order, sized either from
+   the board outline or, with *Frame follows the copper*, from the copper's
+   own extent.
 4. **Difference** — frame minus copper leaves exactly the isolation regions.
+
+KiCad clips a ground pour back from Edge.Cuts (0.25mm on a default board), so
+a board-sized frame turns that bare rim into burn geometry — a hairline
+rectangle the laser traces for nothing. *Frame follows the copper* sizes the
+frame from the copper instead. Because the frame is a rectangle and the
+dilated copper has rounded corners, **Frame margin must be slightly negative**
+(-0.10 by default) or a zero-width ring survives at the rim. It assumes a pour
+that reaches the rim; on bare laminate use the board-outline frame, or the
+un-ablated band at the copper extent can bridge the outermost traces.
 
 Output layers are colour-separated. SVG has no native layer concept, and
 LightBurn maps geometry to layers by **colour** alone -- it ignores `id`,
@@ -40,7 +51,7 @@ artwork.
 
 F.Silkscreen / B.Silkscreen are also emitted positive with no offset, for
 marking legends. Reference designators are plotted, and silk is clipped out
-of mask openings so it never marks a bare pad. Both are off by default.
+of mask openings so it never marks a bare pad.
 
 Uncheck **Invert** to emit positive copper artwork instead, for a
 spray-black / ablate-resist / etch workflow.

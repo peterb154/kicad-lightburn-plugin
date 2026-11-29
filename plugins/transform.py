@@ -3,7 +3,8 @@
 Stages, matching the verified manual pipeline:
   1. union      stroked traces + pads -> one fillable outline
   2. dilate     grow copper by the moat offset (optional)
-  3. frame      inject a board-sized rect as the FIRST child (bottom of z-order)
+  3. frame      inject a frame rect as the FIRST child (bottom of z-order),
+                sized from the board outline or from the copper's own extent
   4. difference frame minus copper -> the isolation regions
 
 Stage 2 replaces Inkscape's path-outset, which does not exist as an action in
@@ -159,7 +160,26 @@ def _counts(work, name):
     return draw, paths, subs
 
 
-def _validate(work, name, frame_rect, copper_subs):
+def _encloses(frame_rect, copper_bb, slack=0.001):
+    """True when the frame stands clear of the copper bbox on every side.
+
+    Two of the checks below only mean anything then. A board-sized frame
+    stands clear, because KiCad clips a pour back from Edge.Cuts. A frame
+    sized from the copper itself does not: at margin 0 its edges sit exactly
+    on the copper bbox, and at a negative margin inside it -- deliberately,
+    to stop the bare rim at the board edge becoming burn geometry. In both of
+    those cases the difference need not reach the frame edge at all, and
+    subpaths that fall on it cancel instead of surviving.
+    """
+    if copper_bb is None:
+        return True
+    fx, fy, fw, fh = frame_rect
+    cx, cy, cw, ch = copper_bb
+    return (cx - fx > slack and cy - fy > slack and
+            (fx + fw) - (cx + cw) > slack and (fy + fh) - (cy + ch) > slack)
+
+
+def _validate(work, name, frame_rect, copper_subs, copper_bb=None):
     """Fail loudly if the boolean silently did nothing.
 
     A failed difference leaves the frame rect AND the copper in the file. The
@@ -178,18 +198,28 @@ def _validate(work, name, frame_rect, copper_subs):
         raise TransformError(
             "Difference produced {} subpath(s); copper islands are missing. "
             "This artwork would ablate the whole board.".format(subs))
-    if subs < copper_subs:
+    encloses = _encloses(frame_rect, copper_bb)
+    if encloses and subs < copper_subs:
         raise TransformError(
             "Output has {} subpaths but copper had {}; islands were dropped."
             .format(subs, copper_subs))
     bb = inkscape.drawing_bbox_mm(work, name)
     if bb is None:
         raise TransformError("Could not measure output bbox.")
-    for got, want, axis in zip(bb, frame_rect, "xywh"):
-        if abs(got - want) > 0.05:
+    if encloses:
+        for got, want, axis in zip(bb, frame_rect, "xywh"):
+            if abs(got - want) > 0.05:
+                raise TransformError(
+                    "Output {} is {:.3f}mm, expected frame {:.3f}mm -- the "
+                    "difference did not use the frame.".format(axis, got, want))
+    else:
+        fx, fy, fw, fh = frame_rect
+        if (bb[0] < fx - 0.05 or bb[1] < fy - 0.05 or
+                bb[0] + bb[2] > fx + fw + 0.05 or
+                bb[1] + bb[3] > fy + fh + 0.05):
             raise TransformError(
-                "Output {} is {:.3f}mm, expected frame {:.3f}mm -- the "
-                "difference did not use the frame.".format(axis, got, want))
+                "Output extends outside the frame -- the difference did not "
+                "use the frame.")
     return {"paths": paths, "subpaths": subs, "copper_subpaths": copper_subs,
             "bbox_mm": bb}
 
@@ -210,15 +240,16 @@ def isolate(src_path, dst_path, offset_mm=0.20, frame_rect=None,
             return {"paths": n, "subpaths": s, "copper_subpaths": copper_subs,
                     "bbox_mm": inkscape.drawing_bbox_mm(work, "d.svg"),
                     "inverted": False}
+        copper_bb = inkscape.drawing_bbox_mm(work, "d.svg")
         if frame_rect is None:
-            bb = inkscape.drawing_bbox_mm(work, "d.svg")
-            if bb is None:
+            if copper_bb is None:
                 raise TransformError("Copper layer appears empty; no frame.")
-            frame_rect = (bb[0] - margin_mm, bb[1] - margin_mm,
-                          bb[2] + 2 * margin_mm, bb[3] + 2 * margin_mm)
+            frame_rect = (copper_bb[0] - margin_mm, copper_bb[1] - margin_mm,
+                          copper_bb[2] + 2 * margin_mm,
+                          copper_bb[3] + 2 * margin_mm)
         add_frame(work, "d.svg", "f.svg", frame_rect)
         difference(work, "f.svg", "o.svg")
-        stats = _validate(work, "o.svg", frame_rect, copper_subs)
+        stats = _validate(work, "o.svg", frame_rect, copper_subs, copper_bb)
         stats["inverted"] = True
         stats["frame_mm"] = frame_rect
         shutil.copyfile(os.path.join(work, "o.svg"), dst_path)
