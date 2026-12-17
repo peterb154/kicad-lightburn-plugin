@@ -17,7 +17,12 @@ try:
     from . import plot, transform, drills, layers, inkscape, frame_check
     from . import geometry
 except ImportError:
-    import plot, transform, drills, layers, inkscape, frame_check
+    import plot
+    import transform
+    import drills
+    import layers
+    import inkscape
+    import frame_check
     import geometry
 
 # Output lands in this subfolder of the board's own directory, so it follows

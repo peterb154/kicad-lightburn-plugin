@@ -1,5 +1,4 @@
 """Settings dialog. Uses the wx that KiCad already ships."""
-import os
 
 import wx
 
