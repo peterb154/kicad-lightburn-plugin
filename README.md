@@ -26,6 +26,13 @@ dilated copper has rounded corners, **Frame margin must be slightly negative**
 that reaches the rim; on bare laminate use the board-outline frame, or the
 un-ablated band at the copper extent can bridge the outermost traces.
 
+The copper-sized frame is still a rectangle, so it also assumes a
+**rectangular board** with the pour reaching the rim all round. On a round
+board, or one with a gap in the pour, raw copper is left between the frame and
+Edge.Cuts, and two nets reaching the frame edge are shorted through it. The
+export log warns and names the nets when that happens; use the board-outline
+frame there.
+
 Output layers are colour-separated. SVG has no native layer concept, and
 LightBurn maps geometry to layers by **colour** alone -- it ignores `id`,
 `<title>` and Inkscape's layer labels. So every colour here is an exact

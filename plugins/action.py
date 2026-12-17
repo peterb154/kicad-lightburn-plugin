@@ -72,6 +72,13 @@ class LightburnIsolationPlugin(pcbnew.ActionPlugin):
                           wx.OK | wx.ICON_ERROR)
             return
 
-        wx.MessageBox("\n".join(lines) + "\n\nWrote:\n" +
+        # Warnings go first, under a warning icon: buried in the layer
+        # report they would not be read.
+        warns = [ln.strip() for ln in lines if "WARNING" in ln]
+        head = "\n\n".join(warns) + "\n\n" if warns else ""
+        wx.MessageBox(head + "\n".join(lines) + "\n\nWrote:\n" +
                       "\n".join(os.path.basename(w) for w in written),
-                      "Export complete", wx.OK | wx.ICON_INFORMATION)
+                      "Export complete -- CHECK WARNINGS" if warns
+                      else "Export complete",
+                      wx.OK | (wx.ICON_WARNING if warns
+                               else wx.ICON_INFORMATION))
