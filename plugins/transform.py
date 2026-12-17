@@ -184,7 +184,7 @@ def _encloses(frame_rect, copper_bb, slack=0.001):
             (fx + fw) - (cx + cw) > slack and (fy + fh) - (cy + ch) > slack)
 
 
-def _validate(work, name, frame_rect, copper_subs, copper_bb=None):
+def _validate(work, name, frame_rect, dilated_subs, copper_bb=None):
     """Fail loudly if the boolean silently did nothing.
 
     A failed difference leaves the frame AND the copper in the file. The
@@ -192,7 +192,7 @@ def _validate(work, name, frame_rect, copper_subs, copper_bb=None):
     The decisive signal is that a real difference collapses every drawable
     into exactly ONE <path> carrying the copper islands as subpaths.
 
-    frame_rect is the frame's bbox, whatever its shape. copper_subs must be
+    frame_rect is the frame's bbox, whatever its shape. dilated_subs is
     counted on the DILATED copper -- the shape actually subtracted. Dilation
     legitimately closes holes and merges islands (a thermal gap narrower than
     2 x offset vanishes), so the pre-dilation count is no lower bound (#7).
@@ -208,11 +208,11 @@ def _validate(work, name, frame_rect, copper_subs, copper_bb=None):
             "Difference produced {} subpath(s); copper islands are missing. "
             "This artwork would ablate the whole board.".format(subs))
     encloses = _encloses(frame_rect, copper_bb)
-    if encloses and subs < copper_subs:
+    if encloses and subs < dilated_subs:
         raise TransformError(
             "Output has {} subpaths but the dilated copper had {}; islands "
             "were dropped."
-            .format(subs, copper_subs))
+            .format(subs, dilated_subs))
     bb = inkscape.drawing_bbox_mm(work, name)
     if bb is None:
         raise TransformError("Could not measure output bbox.")
@@ -230,8 +230,7 @@ def _validate(work, name, frame_rect, copper_subs, copper_bb=None):
             raise TransformError(
                 "Output extends outside the frame -- the difference did not "
                 "use the frame.")
-    return {"paths": paths, "subpaths": subs, "copper_subpaths": copper_subs,
-            "bbox_mm": bb}
+    return {"paths": paths, "subpaths": subs, "bbox_mm": bb}
 
 
 def isolate(src_path, dst_path, offset_mm=0.20, frame=None,
@@ -266,7 +265,6 @@ def isolate(src_path, dst_path, offset_mm=0.20, frame=None,
         difference(work, "f.svg", "o.svg")
         _, _, dilated_subs = _counts(work, "d.svg")
         stats = _validate(work, "o.svg", frame_rect, dilated_subs, copper_bb)
-        # Report the copper as drawn, not the dilated count the check used.
         stats["copper_subpaths"] = copper_subs
         stats["inverted"] = True
         stats["frame_mm"] = frame_rect

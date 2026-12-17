@@ -138,7 +138,7 @@ def _build(board, opt, work, log):
                                frame=fr if opt.invert else None,
                                margin_mm=opt.margin_mm,
                                invert=opt.invert, mirror=mirror)
-        log("%s: %s, %d subpaths (%d copper islands)"
+        log("%s: %s, %d subpaths (copper had %d)"
             % (name, "isolation" if opt.invert else "positive copper",
                st["subpaths"], st["copper_subpaths"]))
         if opt.invert and frame is None:
