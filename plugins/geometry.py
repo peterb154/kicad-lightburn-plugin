@@ -39,3 +39,24 @@ def contains(rings, x, y):
                     x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
                 inside = not inside
     return inside
+
+
+def near_edge(rings, x, y, tol):
+    """True when (x, y) is within tol of any ring edge.
+
+    contains() has no defined answer on the boundary, so a point on it
+    (a castellated hole centred on Edge.Cuts) needs this to be classified
+    the same way every time.
+    """
+    for r in rings:
+        n = len(r)
+        for i in range(n):
+            (x0, y0), (x1, y1) = r[i], r[(i + 1) % n]
+            dx, dy = x1 - x0, y1 - y0
+            seg2 = dx * dx + dy * dy
+            t = ((x - x0) * dx + (y - y0) * dy) / seg2 if seg2 else 0.0
+            t = max(0.0, min(1.0, t))
+            ex, ey = x0 + t * dx - x, y0 + t * dy - y
+            if ex * ex + ey * ey <= tol * tol:
+                return True
+    return False

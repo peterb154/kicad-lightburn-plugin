@@ -50,3 +50,16 @@ def test_contains_bbox_corner_of_non_rect_board_is_outside():
     # non-rectangular board was counted as inside the board.
     assert geometry.contains([DIAMOND], 5, 5)
     assert not geometry.contains([DIAMOND], 0.5, 0.5)
+
+
+def test_near_edge_on_and_off_the_outline():
+    # A castellated hole centred on the edge, either side of the line.
+    assert geometry.near_edge([SQUARE], 10.0, 5.0, 0.01)
+    assert geometry.near_edge([SQUARE], 10.005, 5.0, 0.01)
+    assert not geometry.near_edge([SQUARE], 10.5, 5.0, 0.01)
+    assert not geometry.near_edge([SQUARE], 5.0, 5.0, 0.01)
+
+
+def test_near_edge_finds_hole_rings_and_diagonals():
+    assert geometry.near_edge([SQUARE, HOLE], 4.0, 5.0, 0.01)
+    assert geometry.near_edge([DIAMOND], 7.5, 2.5, 0.01)

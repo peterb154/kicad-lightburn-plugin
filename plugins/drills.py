@@ -14,6 +14,10 @@ except ImportError:
     import geometry
 
 SVG_NS = "http://www.w3.org/2000/svg"
+
+# A hole centred this close to Edge.Cuts (castellated / half-cut) is a board
+# hole, as it was when the test was the inclusive outline bbox.
+ON_EDGE_MM = 0.01
 ET.register_namespace("", SVG_NS)
 
 
@@ -51,12 +55,15 @@ def partition(board, outline):
     fixings -- they get their own layer so they can be cut first and used to
     pin the blank for the two-sided flip. outline is the board's rings in mm
     (plot.board_outline_mm), so a hole in a corner of a round board's bbox,
-    or in a cutout, counts as outside.
+    or in a cutout, counts as outside. A hole on the outline counts as
+    inside.
     """
     inside, reg = [], []
     for hole in collect(board):
         x, y, _ = hole
-        (inside if geometry.contains(outline, x, y) else reg).append(hole)
+        on_board = geometry.contains(outline, x, y) or \
+            geometry.near_edge(outline, x, y, ON_EDGE_MM)
+        (inside if on_board else reg).append(hole)
     return inside, reg
 
 

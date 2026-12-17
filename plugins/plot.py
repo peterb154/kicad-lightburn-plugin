@@ -46,9 +46,17 @@ def board_outline_mm(board, margin_mm=0.0):
             "shape, so the isolation frame cannot be sized. Fix the board "
             "outline first (DRC reports where it is open).")
     if margin_mm:
+        n = poly.OutlineCount()
         poly.Inflate(pcbnew.FromMM(margin_mm),
                      pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS,
                      pcbnew.FromMM(OUTLINE_MAX_ERROR_MM))
+        # A big enough negative margin shrinks an outline to nothing. Its
+        # copper would then never be burned, so refuse rather than drop it.
+        if poly.OutlineCount() < n:
+            raise PlotError(
+                "Frame margin %.2f mm shrinks the board outline away (%d of "
+                "%d outline(s) left). Use a smaller negative margin."
+                % (margin_mm, poly.OutlineCount(), n))
     ax, ay = aux_origin_mm(board)
     rings = []
     for i in range(poly.OutlineCount()):
