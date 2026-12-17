@@ -3,8 +3,8 @@
 Stages, matching the verified manual pipeline:
   1. union      stroked traces + pads -> one fillable outline
   2. dilate     grow copper by the moat offset (optional)
-  3. frame      inject a frame rect as the FIRST child (bottom of z-order),
-                sized from the board outline or from the copper's own extent
+  3. frame      inject a frame as the FIRST child (bottom of z-order): the
+                board outline polygon, or a rect at the copper's own extent
   4. difference frame minus copper -> the isolation regions
 
 Stage 2 replaces Inkscape's path-outset, which does not exist as an action in
@@ -18,9 +18,10 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 try:
-    from . import inkscape
+    from . import inkscape, geometry
 except ImportError:  # standalone / test use
     import inkscape
+    import geometry
 
 SVG_NS = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG_NS)
@@ -120,20 +121,24 @@ def dilate(work, src, dst, offset_mm):
     return dst
 
 
-def add_frame(work, src, dst, rect_mm):
-    """Insert a rect as the first child so it sits at the bottom of z-order."""
-    x, y, w, h = rect_mm
+def add_frame(work, src, dst, rings):
+    """Insert the frame as the first child so it sits at the bottom of z-order.
+
+    rings are closed polygons in mm. Even-odd fill makes a board cutout a
+    hole in the frame, so it is not burned.
+    """
+    _, _, w, h = geometry.bbox(rings)
     if w <= 0 or h <= 0:
-        raise TransformError("Frame rect has non-positive size: %r" % (rect_mm,))
+        raise TransformError("Frame has non-positive size: %.3f x %.3f mm"
+                             % (w, h))
     tree = ET.parse(os.path.join(work, src))
     root = tree.getroot()
-    rect = ET.Element("{%s}rect" % SVG_NS, {
+    frame = ET.Element("{%s}path" % SVG_NS, {
         "id": "klb_frame",
-        "x": "%.6f" % x, "y": "%.6f" % y,
-        "width": "%.6f" % w, "height": "%.6f" % h,
-        "style": "fill:#000000;fill-opacity:1;stroke:none",
+        "d": geometry.path_d(rings),
+        "style": "fill:#000000;fill-opacity:1;fill-rule:evenodd;stroke:none",
     })
-    root.insert(0, rect)
+    root.insert(0, frame)
     tree.write(os.path.join(work, dst))
     return dst
 
@@ -182,11 +187,12 @@ def _encloses(frame_rect, copper_bb, slack=0.001):
 def _validate(work, name, frame_rect, copper_subs, copper_bb=None):
     """Fail loudly if the boolean silently did nothing.
 
-    A failed difference leaves the frame rect AND the copper in the file. The
-    combined bbox still equals the frame, so bbox alone cannot detect it --
-    and counting only <path> elements cannot either, because the frame is a
-    <rect>. The decisive signal is that a real difference collapses every
-    drawable into exactly ONE <path> carrying the copper islands as subpaths.
+    A failed difference leaves the frame AND the copper in the file. The
+    combined bbox still equals the frame, so bbox alone cannot detect it.
+    The decisive signal is that a real difference collapses every drawable
+    into exactly ONE <path> carrying the copper islands as subpaths.
+
+    frame_rect is the frame's bbox, whatever its shape.
     """
     draw, paths, subs = _counts(work, name)
     if draw != 1 or paths != 1:
@@ -224,9 +230,13 @@ def _validate(work, name, frame_rect, copper_subs, copper_bb=None):
             "bbox_mm": bb}
 
 
-def isolate(src_path, dst_path, offset_mm=0.20, frame_rect=None,
+def isolate(src_path, dst_path, offset_mm=0.20, frame=None,
             margin_mm=2.0, invert=True, mirror=False):
-    """Full pipeline. Returns a stats dict. Raises TransformError on trouble."""
+    """Full pipeline. Returns a stats dict. Raises TransformError on trouble.
+
+    frame is a list of closed rings in mm (see geometry.py), or None to use
+    a rect at the copper extent grown by margin_mm.
+    """
     work = tempfile.mkdtemp(prefix="klb_")
     try:
         shutil.copyfile(src_path, os.path.join(work, "in.svg"))
@@ -241,13 +251,14 @@ def isolate(src_path, dst_path, offset_mm=0.20, frame_rect=None,
                     "bbox_mm": inkscape.drawing_bbox_mm(work, "d.svg"),
                     "inverted": False}
         copper_bb = inkscape.drawing_bbox_mm(work, "d.svg")
-        if frame_rect is None:
+        if frame is None:
             if copper_bb is None:
                 raise TransformError("Copper layer appears empty; no frame.")
-            frame_rect = (copper_bb[0] - margin_mm, copper_bb[1] - margin_mm,
-                          copper_bb[2] + 2 * margin_mm,
-                          copper_bb[3] + 2 * margin_mm)
-        add_frame(work, "d.svg", "f.svg", frame_rect)
+            frame = [geometry.rect_ring(
+                copper_bb[0] - margin_mm, copper_bb[1] - margin_mm,
+                copper_bb[2] + 2 * margin_mm, copper_bb[3] + 2 * margin_mm)]
+        frame_rect = geometry.bbox(frame)
+        add_frame(work, "d.svg", "f.svg", frame)
         difference(work, "f.svg", "o.svg")
         stats = _validate(work, "o.svg", frame_rect, copper_subs, copper_bb)
         stats["inverted"] = True

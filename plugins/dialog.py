@@ -21,7 +21,7 @@ TIPS = {
     "offset": "How far the moat is held back from the copper edge, in "
               "millimetres.\n\n"
               "The moat is every part of the copper plane that is not a "
-              "trace, not a thin ring: the board rectangle with the trace "
+              "trace, not a thin ring: the board outline with the trace "
               "shapes punched out. This offset grows those shapes before "
               "they are punched out, so the burn stops short of the trace "
               "instead of eating into it.\n\n"
@@ -34,7 +34,8 @@ TIPS = {
               "narrows the gap that gets cleared.",
     "margin": "How far the burn region extends past the frame edge, in "
               "millimetres.\n\n"
-              "It sizes the rectangle the copper is subtracted from. At 0.0 "
+              "It grows the frame the copper is subtracted from: the board "
+              "outline, or the copper-extent rectangle. At 0.0 "
               "the moat stops exactly at the frame edge; raise it to carry "
               "the moat past that edge.\n\n"
               "Negative values pull the frame inward, which is the way to "

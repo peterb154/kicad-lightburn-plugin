@@ -15,8 +15,10 @@ import pcbnew
 
 try:
     from . import plot, transform, drills, layers, inkscape, frame_check
+    from . import geometry
 except ImportError:
     import plot, transform, drills, layers, inkscape, frame_check
+    import geometry
 
 # Output lands in this subfolder of the board's own directory, so it follows
 # whichever board is open rather than pointing at one fixed path.
@@ -85,12 +87,13 @@ def _warn_frame_short(board, layer, name, margin_mm, log):
 
 def _build(board, opt, work, log):
     """Produce every SVG inside `work`. Returns (finals, all_files)."""
-    # The board outline bbox, with no margin applied. This is what decides
-    # which holes lie outside the board, so it must not move when the frame
+    # The board outline with no margin applied. This is what decides which
+    # holes lie outside the board, so it must not move when the frame
     # options do.
-    board_bbox = plot.board_frame_mm(board)
+    outline = plot.board_outline_mm(board)
+    board_bbox = geometry.bbox(outline)
     frame = None if opt.frame_to_copper \
-        else plot.board_frame_mm(board, opt.margin_mm)
+        else plot.board_outline_mm(board, opt.margin_mm)
     ax, ay = plot.aux_origin_mm(board)
     if frame is None:
         log("Board %.2f x %.2f mm; frame follows the copper (margin %.2f mm); "
@@ -107,8 +110,10 @@ def _build(board, opt, work, log):
             log("  NOTE: assumes a pour reaching the rim. On bare laminate "
                 "a negative margin can leave copper at the copper extent.")
     else:
-        log("Board frame %.2f x %.2f mm; aux origin %.3f, %.3f mm"
-            % (frame[2], frame[3], ax, ay))
+        fb = geometry.bbox(frame)
+        log("Board-outline frame %.2f x %.2f mm (margin %.2f mm, %d ring(s)); "
+            "aux origin %.3f, %.3f mm"
+            % (fb[2], fb[3], opt.margin_mm, len(frame), ax, ay))
 
     cuts_svg = plot.plot_layer(board, pcbnew.Edge_Cuts, work, "Edge_Cuts") \
         if opt.do_cuts else None
@@ -128,9 +133,9 @@ def _build(board, opt, work, log):
                            % (tag, "iso" if opt.invert else "positive"))
         fr = frame
         if fr is not None and mirror:
-            fr = (-(fr[0] + fr[2]), fr[1], fr[2], fr[3])
+            fr = geometry.mirror_x0(fr)
         st = transform.isolate(raw, art, opt.offset_mm,
-                               frame_rect=fr if opt.invert else None,
+                               frame=fr if opt.invert else None,
                                margin_mm=opt.margin_mm,
                                invert=opt.invert, mirror=mirror)
         log("%s: %s, %d subpaths (%d copper islands)"
@@ -152,7 +157,7 @@ def _build(board, opt, work, log):
             if extra:
                 srcs.append((purpose, extra))
         if opt.do_drills or opt.do_registration:
-            inside, reg = drills.partition(board, board_bbox)
+            inside, reg = drills.partition(board, outline)
             if opt.do_drills and inside:
                 d, n = drills.write_svg(board, raw,
                                         os.path.join(work, tag + "_drills.svg"),
