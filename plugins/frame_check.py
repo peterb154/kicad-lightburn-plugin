@@ -10,6 +10,10 @@ The dilation offset cancels out: the frame edge sits at
 max_edge + offset + margin, and an item's moat reaches max_edge + offset only
 if its raw edge is within |margin| of max_edge. So the check works on raw
 item bounding boxes.
+
+Bounding boxes over-approximate (an L-shaped pour, a diagonal track), so this
+can warn when the copper does not really reach the edge. That is the safe
+side for a warning; do not turn it into an error without real geometry.
 """
 
 NO_NET = "<no net>"
@@ -51,13 +55,8 @@ def _bbox_mm(bb):
 def _zone_bbox(zone, layer):
     # The fill, not the outline: KiCad clips the fill back from Edge.Cuts,
     # and that clearance is exactly what the copper-sized frame is built on.
-    try:
-        polys = zone.GetFilledPolysList(layer)
-        if polys.OutlineCount() == 0:
-            return None
-        return polys.BBox()
-    except (AttributeError, TypeError):
-        return zone.GetBoundingBox()
+    polys = zone.GetFilledPolysList(layer)
+    return polys.BBox() if polys.OutlineCount() else None
 
 
 def collect(board, layer):
@@ -79,6 +78,11 @@ def collect(board, layer):
         for g in fp.GraphicalItems():
             if g.GetLayer() == layer:
                 add(g, g.GetBoundingBox())
+        # GraphicalItems() leaves out the Reference/Value fields, but a
+        # visible one on a copper layer is plotted, and so burned.
+        for f in fp.GetFields():
+            if f.GetLayer() == layer and f.IsVisible():
+                add(f, f.GetBoundingBox())
     for z in board.Zones():
         if z.IsOnLayer(layer) and not z.GetIsRuleArea():
             add(z, _zone_bbox(z, layer))
