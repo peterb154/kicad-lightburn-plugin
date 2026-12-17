@@ -24,19 +24,41 @@ def aux_origin_mm(board):
     return 0.0, 0.0
 
 
-def board_frame_mm(board, margin_mm=0.0):
-    """Board outline bbox in mm, relative to the aux origin."""
-    bb = board.GetBoardEdgesBoundingBox()
-    ax, ay = aux_origin_mm(board)
-    x = pcbnew.ToMM(bb.GetX()) - ax
-    y = pcbnew.ToMM(bb.GetY()) - ay
-    w = pcbnew.ToMM(bb.GetWidth())
-    h = pcbnew.ToMM(bb.GetHeight())
-    if w <= 0 or h <= 0:
+# Arc-to-segment tolerance for growing the outline by the margin. 5um is far
+# below anything the laser resolves.
+OUTLINE_MAX_ERROR_MM = 0.005
+
+
+def board_outline_mm(board, margin_mm=0.0):
+    """Board outline as closed rings in mm, relative to the aux origin.
+
+    Holes (cutouts) come back as rings too; fill the result even-odd. A
+    non-zero margin grows the outline outward, and shrinks the holes, by
+    that much.
+    """
+    poly = pcbnew.SHAPE_POLY_SET()
+    # Do not let KiCad infer an outline: with no Edge.Cuts it falls back to
+    # the bbox of everything, which would size the frame from nothing real.
+    if not board.GetBoardPolygonOutlines(poly, False) or \
+            poly.OutlineCount() == 0:
         raise PlotError(
-            "Board outline is empty -- Edge.Cuts has no closed shape, so the "
-            "isolation frame cannot be sized. Draw a board outline first.")
-    return (x - margin_mm, y - margin_mm, w + 2 * margin_mm, h + 2 * margin_mm)
+            "Board outline is empty or not closed -- Edge.Cuts has no closed "
+            "shape, so the isolation frame cannot be sized. Fix the board "
+            "outline first (DRC reports where it is open).")
+    if margin_mm:
+        poly.Inflate(pcbnew.FromMM(margin_mm),
+                     pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS,
+                     pcbnew.FromMM(OUTLINE_MAX_ERROR_MM))
+    ax, ay = aux_origin_mm(board)
+    rings = []
+    for i in range(poly.OutlineCount()):
+        chains = [poly.Outline(i)] + [poly.Hole(i, j)
+                                      for j in range(poly.HoleCount(i))]
+        for c in chains:
+            pts = [c.CPoint(k) for k in range(c.PointCount())]
+            rings.append([(pcbnew.ToMM(p.x) - ax, pcbnew.ToMM(p.y) - ay)
+                          for p in pts])
+    return rings
 
 
 def plot_layer(board, layer_id, outdir, suffix, mirror=False):
