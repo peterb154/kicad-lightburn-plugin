@@ -8,6 +8,11 @@ import xml.etree.ElementTree as ET
 
 import pcbnew
 
+try:
+    from . import geometry
+except ImportError:
+    import geometry
+
 SVG_NS = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG_NS)
 
@@ -39,19 +44,19 @@ def collect(board):
     return holes
 
 
-def partition(board, frame_mm):
+def partition(board, outline):
     """Split holes into (in_board, registration).
 
     Holes outside the board outline are dowel/registration features, not part
     fixings -- they get their own layer so they can be cut first and used to
-    pin the blank for the two-sided flip.
+    pin the blank for the two-sided flip. outline is the board's rings in mm
+    (plot.board_outline_mm), so a hole in a corner of a round board's bbox,
+    or in a cutout, counts as outside.
     """
-    x0, y0, w, h = frame_mm
-    x1, y1 = x0 + w, y0 + h
     inside, reg = [], []
     for hole in collect(board):
         x, y, _ = hole
-        (inside if (x0 <= x <= x1 and y0 <= y <= y1) else reg).append(hole)
+        (inside if geometry.contains(outline, x, y) else reg).append(hole)
     return inside, reg
 
 
