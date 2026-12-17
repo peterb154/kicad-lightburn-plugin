@@ -14,9 +14,9 @@ import tempfile
 import pcbnew
 
 try:
-    from . import plot, transform, drills, layers, inkscape
+    from . import plot, transform, drills, layers, inkscape, frame_check
 except ImportError:
-    import plot, transform, drills, layers, inkscape
+    import plot, transform, drills, layers, inkscape, frame_check
 
 # Output lands in this subfolder of the board's own directory, so it follows
 # whichever board is open rather than pointing at one fixed path.
@@ -69,6 +69,18 @@ def _positive_layer(board, layer_id, work, tag, purpose, mirror, produced,
         return None
     log("  %s: %d subpaths" % (label, st["subpaths"]))
     return art
+
+
+def _warn_frame_short(board, layer, name, margin_mm, log):
+    """Copper-sized frame: name the nets the unburned rim would short."""
+    nets = frame_check.nets_at_frame_edge(frame_check.collect(board, layer),
+                                          margin_mm)
+    if not frame_check.is_short(nets):
+        return
+    log("  WARNING: %s copper from %d nets reaches the frame edge: %s. The "
+        "unburned strip outside the frame SHORTS them. Untick 'Frame follows "
+        "the copper' to frame from the board outline."
+        % (name, len(nets), ", ".join(nets)))
 
 
 def _build(board, opt, work, log):
@@ -124,6 +136,8 @@ def _build(board, opt, work, log):
         log("%s: %s, %d subpaths (%d copper islands)"
             % (name, "isolation" if opt.invert else "positive copper",
                st["subpaths"], st["copper_subpaths"]))
+        if opt.invert and frame is None:
+            _warn_frame_short(board, SIDES[name], name, opt.margin_mm, log)
 
         srcs = [("copper", art)]
         # F.Mask/B.Mask are the mask OPENINGS -- the regions to ablate off a

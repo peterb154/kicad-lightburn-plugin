@@ -59,7 +59,12 @@ TIPS = {
                 "For POURED boards. On bare laminate the copper extent is "
                 "just the trace bbox, and a negative margin then leaves an "
                 "un-ablated band at the rim that can bridge the outermost "
-                "traces. Use the board-outline frame there.",
+                "traces. Use the board-outline frame there.\n\n"
+                "Also for RECTANGULAR boards. The frame is always a "
+                "rectangle, so on a round board, or one whose pour does not "
+                "reach the rim all round, raw copper is left between the "
+                "frame and Edge.Cuts. If two nets reach the frame edge, that "
+                "strip shorts them. The export log warns when it finds this.",
     "front":  "Export the front copper layer (F.Cu).",
     "back":   "Export the back copper layer (B.Cu), mirrored about X=0.\n\n"
               "X=0 is the drill/place origin, so the artwork matches a "
