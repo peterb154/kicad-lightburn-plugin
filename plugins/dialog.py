@@ -112,6 +112,24 @@ TIPS = {
                 "ablate this pattern as an etch resist, then etch. The output "
                 "is a mask, NOT a finished board -- burning it expecting "
                 "isolation would remove exactly the copper you meant to keep.",
+    "studio": "Also write 1-bit PNGs for ComMarker Studio, three per side: "
+              "copper, board outline (for red-light line-up) and pocket (a "
+              "cut line in card the board drops into).\n\n"
+              "All of a side's PNGs share one canvas centred on the "
+              "drill/place origin. Studio ignores the PNG's DPI, so type the "
+              "size in the file name, and X=0 Y=0, for every file.",
+    "interval": "Studio's line interval, in millimetres. One pixel per "
+                "line, so it sets the PNG's DPI (25.4 / interval). 0.025mm "
+                "is 1016 DPI; set Studio's Picture Attributes DPI to match.",
+    "scale":  "Studio burns images about 7% small (measured 0.930 on the "
+              "150mm lens). The size in the file name is multiplied by this; "
+              "the pixels are not. It probably depends on the lens.",
+    "pocket": "How much bigger than the board the pocket is cut, in "
+              "millimetres, so the board drops in without forcing.\n\n"
+              "Cut the pocket and test-fit the board before burning copper: "
+              "it is cut at the same size and scale as the copper, so a "
+              "board that binds means the image burns small, one that "
+              "rattles that it burns big.",
     "_invert_old": "ON  -- burn the isolation moats around the copper, leaving the "
               "traces standing. This is direct copper ablation.\n\n"
               "OFF -- burn the copper shapes themselves, giving positive "
@@ -238,6 +256,20 @@ class SettingsDialog(wx.Dialog):
         mode.Add(pos_hint, 0, wx.BOTTOM, 3)
         pane.Add(mode, 0, wx.ALL | wx.EXPAND, 10)
 
+        studio = wx.StaticBoxSizer(wx.VERTICAL, self, "ComMarker Studio")
+        self.studio = wx.CheckBox(self, label="Also write 1-bit PNGs")
+        self.studio.SetToolTip(TIPS["studio"])
+        studio.Add(self.studio, 0, wx.ALL, 3)
+        sgrid = wx.FlexGridSizer(0, 2, 6, 8)
+        self.interval = self._spin(sgrid, "Line interval (mm)", "interval",
+                                   0.01, 0.2, 0.005, 0.025, 3)
+        self.scale = self._spin(sgrid, "Studio image scale", "scale",
+                                0.5, 2.0, 0.001, 1.075, 3)
+        self.pocket = self._spin(sgrid, "Pocket clearance (mm)", "pocket",
+                                 0.0, 2.0, 0.05, 0.10, 2)
+        studio.Add(sgrid, 0, wx.ALL, 3)
+        pane.Add(studio, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 10)
+
         self.keep = wx.CheckBox(self, label="Keep intermediate files (debugging)")
         self.keep.SetValue(False)
         self.keep.SetToolTip(TIPS["keep"])
@@ -248,6 +280,17 @@ class SettingsDialog(wx.Dialog):
             pane.Add(btns, 0, wx.ALL | wx.ALIGN_RIGHT, 10)
         self.SetSizerAndFit(pane)
         self.SetMinSize(self.GetSize())
+
+    def _spin(self, grid, label, tip, lo, hi, inc, initial, digits):
+        lbl = wx.StaticText(self, label=label)
+        lbl.SetToolTip(TIPS[tip])
+        grid.Add(lbl, 0, wx.ALIGN_CENTER_VERTICAL)
+        ctrl = wx.SpinCtrlDouble(self, min=lo, max=hi, inc=inc,
+                                 initial=initial)
+        ctrl.SetDigits(digits)
+        _tip(ctrl, TIPS[tip])
+        grid.Add(ctrl)
+        return ctrl
 
     def on_browse(self, _evt):
         dlg = wx.DirDialog(self, "Output folder", self.dir_ctrl.GetValue())
@@ -269,4 +312,8 @@ class SettingsDialog(wx.Dialog):
             do_registration=self.reg.GetValue(),
             do_mask_f=self.maskf.GetValue(), do_mask_b=self.maskb.GetValue(),
             do_silk_f=self.silkf.GetValue(), do_silk_b=self.silkb.GetValue(),
-            keep_intermediates=self.keep.GetValue())
+            keep_intermediates=self.keep.GetValue(),
+            do_studio_png=self.studio.GetValue(),
+            line_interval_mm=self.interval.GetValue(),
+            studio_scale=self.scale.GetValue(),
+            pocket_clearance_mm=self.pocket.GetValue())

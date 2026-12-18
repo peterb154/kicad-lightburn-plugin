@@ -55,3 +55,25 @@ def drawing_bbox_mm(workdir, infile):
         except ValueError:
             return None
     return tuple(v / PX_PER_MM for v in out)
+
+
+def export_png(workdir, infile, outfile, dpi, timeout=300):
+    """Whole page to a 1-bit PNG on white, no antialiasing.
+
+    The page, not --export-area: that takes px, not the mm user units these
+    files use. Antialiasing off keeps the edge where the geometry is instead
+    of leaving a grey ring for the 1-bit reduction to guess at.
+    """
+    exe = find_inkscape()
+    proc = subprocess.run(
+        [exe, infile, "--export-type=png", "--export-filename=" + outfile,
+         "--export-area-page", "--export-dpi=%.6f" % dpi,
+         "--export-background=white", "--export-background-opacity=1",
+         "--export-png-color-mode=Gray_1", "--export-png-antialias=0"],
+        cwd=workdir, capture_output=True, text=True, timeout=timeout,
+    )
+    if proc.returncode != 0 or not os.path.isfile(
+            os.path.join(workdir, outfile)):
+        raise InkscapeError("PNG export failed (rc={})\n{}".format(
+            proc.returncode, (proc.stderr or "").strip()))
+    return outfile
