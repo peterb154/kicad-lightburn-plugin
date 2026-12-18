@@ -87,7 +87,20 @@ All the PNGs share one canvas centred on the drill/place origin, so they
 stack when imported with the same size and position. Studio ignores the
 PNG's DPI, so for every file type the size in its name as W × H and put it
 at **X = 0, Y = 0**, the centre of the field where the lens distorts
-least. Cut the pocket there, then burn each side there.
+least. Then, at that spot:
+
+1. **Cut the pocket** through card.
+2. **Test-fit the board.** The pocket is cut at the same size and Studio
+   scale as the copper, so it checks the scale before any copper burns:
+   - Drops in snugly with an even gap: the scale is good.
+   - Won't go in, or binds: the image is burning small (wrong factor or
+     typed size).
+   - Rattles, with a gap over about 0.2 mm: the image is burning big.
+   - Tight on one side, loose on the other: rotation or skew.
+
+   With 0.1 mm clearance per side, a 0.5% scale error (about 0.25 mm
+   across a 50 mm board) is enough to feel.
+3. **Burn the copper** for each side with the board in the pocket.
 
 The size in the name is the canvas times *Studio image scale* (default
 1.075): Studio burns images about 7% small (measured 0.930 on the 150 mm

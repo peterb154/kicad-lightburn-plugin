@@ -125,7 +125,11 @@ TIPS = {
               "150mm lens). The size in the file name is multiplied by this; "
               "the pixels are not. It probably depends on the lens.",
     "pocket": "How much bigger than the board the pocket is cut, in "
-              "millimetres, so the board drops in without forcing.",
+              "millimetres, so the board drops in without forcing.\n\n"
+              "Cut the pocket and test-fit the board before burning copper: "
+              "it is cut at the same size and scale as the copper, so a "
+              "board that binds means the image burns small, one that "
+              "rattles that it burns big.",
     "_invert_old": "ON  -- burn the isolation moats around the copper, leaving the "
               "traces standing. This is direct copper ablation.\n\n"
               "OFF -- burn the copper shapes themselves, giving positive "
