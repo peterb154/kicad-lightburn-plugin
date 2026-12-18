@@ -11,7 +11,9 @@ Built for a ComMarker Omni XE (355nm UV galvo) driven from LightBurn.
 1. **Union** — KiCad plots traces as *stroked* paths with no fillable interior,
    one shape per segment and pad. `object-stroke-to-path` gives them real
    outlines, then `path-union` collapses them into a single path.
-2. **Dilate** — grows the copper outward by the moat offset (default 0.20mm).
+2. **Dilate** — grows the copper outward by the moat offset (default 0.05mm). Keep
+   it under half the smallest copper clearance, or the moat closes and the
+   trace shorts to the pour.
 3. **Frame** — injects a frame at the bottom of the z-order: the board
    outline itself (cutouts included, grown by Frame margin) or, with *Frame
    follows the copper*, a rectangle at the copper's own extent.
@@ -23,7 +25,8 @@ the laser traces for nothing when the clearance is close to twice the moat
 offset (with a wider clearance it is a real moat). *Frame follows the copper* sizes the
 frame from the copper instead. Because the frame is a rectangle and the
 dilated copper has rounded corners, **Frame margin must be slightly negative**
-(-0.10 by default) or a zero-width ring survives at the rim. It assumes a pour
+(-0.10 works; the default 0.00 is for the board-outline frame) or a
+zero-width ring survives at the rim. It assumes a pour
 that reaches the rim; on bare laminate use the board-outline frame, or the
 un-ablated band at the copper extent can bridge the outermost traces.
 
