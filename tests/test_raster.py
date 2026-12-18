@@ -115,3 +115,10 @@ def test_stale_names_other_sizes_only(tmp_path):
     keep = [str(tmp_path / "b_F_Cu_10.00x10.00mm.png")]
     assert raster.stale(str(tmp_path), "b", "F", keep) == [
         "b_F_Cu_12.00x12.00mm.png", "b_F_Pocket_12.00x12.00mm.png"]
+
+
+def test_stale_still_names_old_outline_pngs(tmp_path):
+    # Outline PNGs are no longer written (#13); leftovers must still be named.
+    (tmp_path / "b_F_Outline_12.00x12.00mm.png").write_text("")
+    assert raster.stale(str(tmp_path), "b", "F", []) == [
+        "b_F_Outline_12.00x12.00mm.png"]

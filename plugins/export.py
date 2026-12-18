@@ -41,7 +41,7 @@ class Options(object):
                  do_back=True, invert=True, do_drills=False, do_cuts=False,
                  do_registration=False, do_mask_f=False, do_mask_b=False,
                  do_silk_f=False, do_silk_b=False, keep_intermediates=False,
-                 do_studio_png=False, line_interval_mm=0.025,
+                 output="svg", line_interval_mm=0.025,
                  studio_scale=1.075, pocket_clearance_mm=0.10):
         self.outdir = outdir
         self.offset_mm = offset_mm
@@ -58,7 +58,7 @@ class Options(object):
         self.do_silk_f = do_silk_f
         self.do_silk_b = do_silk_b
         self.keep_intermediates = keep_intermediates
-        self.do_studio_png = do_studio_png
+        self.output = output
         self.line_interval_mm = line_interval_mm
         self.studio_scale = studio_scale
         self.pocket_clearance_mm = pocket_clearance_mm
@@ -108,7 +108,6 @@ class _Studio(object):
     def __init__(self, board, opt, outline, frame, log):
         self.opt = opt
         self.name = _board_name(board)
-        self.outline = outline
         self.pocket = plot.board_outline_mm(board, opt.pocket_clearance_mm)
         # Same canvas for both sides: it is symmetric about X=0, so the
         # mirrored pocket gives the same box. A board-outline frame with a
@@ -127,23 +126,17 @@ class _Studio(object):
                 "not the board centre.")
 
     def write(self, tag, art, mirror, work, log):
-        """The copper, outline and pocket PNGs for one side.
+        """The copper and pocket PNGs for one side.
 
         Their SVGs stay in `work` even with "Keep intermediate files": the
         shared LightBurn page would be put on them and they would no longer
         match the PNG canvas.
         """
         side = tag.split("_")[0]
-        outline, pocket = self.outline, self.pocket
-        if mirror:
-            outline = geometry.mirror_x0(outline)
-            pocket = geometry.mirror_x0(pocket)
+        pocket = geometry.mirror_x0(self.pocket) if mirror else self.pocket
         svgs = (
             ("Cu", raster.filled_svg(
                 art, os.path.join(work, tag + "_studio_cu.svg"), self.box)),
-            ("Outline", raster.line_svg(
-                outline, os.path.join(work, tag + "_studio_outline.svg"),
-                self.box, raster.OUTLINE_LINE_MM)),
             ("Pocket", raster.line_svg(
                 pocket, os.path.join(work, tag + "_studio_pocket.svg"),
                 self.box, raster.POCKET_LINE_MM)),
@@ -191,12 +184,12 @@ def _build(board, opt, work, log):
             "aux origin %.3f, %.3f mm"
             % (fb[2], fb[3], opt.margin_mm, len(frame), ax, ay))
 
+    png = opt.output == "png"
     cuts_svg = plot.plot_layer(board, pcbnew.Edge_Cuts, work, "Edge_Cuts") \
-        if opt.do_cuts else None
+        if opt.do_cuts and not png else None
     finals, produced = [], ([cuts_svg] if cuts_svg else [])
     pngs = []
-    studio = _Studio(board, opt, outline, frame, log) \
-        if opt.do_studio_png else None
+    studio = _Studio(board, opt, outline, frame, log) if png else None
 
     for name, do_it, mirror in (("F.Cu", opt.do_front, False),
                                 ("B.Cu", opt.do_back, True)):
@@ -224,6 +217,8 @@ def _build(board, opt, work, log):
             _warn_frame_short(board, SIDES[name], name, opt.margin_mm, log)
         if studio:
             pngs.extend(studio.write(tag, art, mirror, work, log))
+            produced.append(art)
+            continue    # the LightBurn layers and combined SVG are not used
 
         srcs = [("copper", art)]
         # F.Mask/B.Mask are the mask OPENINGS -- the regions to ablate off a
@@ -346,6 +341,8 @@ def run(board, opt, log=None):
     log = log or (lambda m: None)
     if not (opt.do_front or opt.do_back):
         raise transform.TransformError("No copper layer selected.")
+    if opt.output not in ("svg", "png"):
+        raise ValueError("output must be 'svg' or 'png', not %r" % opt.output)
     opt.outdir = resolve_outdir(board, opt.outdir)
     log("Output folder: " + opt.outdir)
 
@@ -359,8 +356,11 @@ def run(board, opt, log=None):
             dst = os.path.join(opt.outdir, os.path.basename(src))
             shutil.copyfile(src, dst)
             written.append(dst)
-        if not opt.keep_intermediates:
+        if not opt.keep_intermediates and finals:
             log("Wrote only the combined file(s); import these.")
+        if pngs:
+            log("Import each PNG into Studio at the size in its name, at "
+                "X=0 Y=0. Cut the pocket and test-fit before burning copper.")
         _warn_stale_pngs(board, opt, pngs, log)
         return sorted(written)
     finally:
