@@ -36,7 +36,7 @@ SILKS = {"F.Cu": pcbnew.F_SilkS, "B.Cu": pcbnew.B_SilkS}
 
 
 class Options(object):
-    def __init__(self, outdir, offset_mm=0.20, margin_mm=0.0,
+    def __init__(self, outdir, offset_mm=0.0, margin_mm=0.0,
                  frame_to_copper=False, do_front=True,
                  do_back=True, invert=True, do_drills=False, do_cuts=False,
                  do_registration=False, do_mask_f=False, do_mask_b=False,

@@ -27,7 +27,11 @@ TIPS = {
               "This is the knob for your laser kerf -- the beam ablates "
               "wider than the line it follows. It does not touch the board "
               "file, so you can retune it between burns without a round "
-              "trip through KiCad. 0.20mm is a reasonable start. Increase "
+              "trip through KiCad. Start at 0: the gap is already KiCad's "
+              "clearance, and a UV spot is only ~0.02-0.03mm wide. Keep it "
+              "under HALF the board's smallest copper clearance: the copper "
+              "grows on both sides of a gap, so a bigger offset closes the "
+              "moat and shorts the trace to the pour. Increase "
               "it if traces come out thin or vanish; decrease it if "
               "adjacent traces are still bridging, because a bigger offset "
               "narrows the gap that gets cleared.",
@@ -180,7 +184,7 @@ class SettingsDialog(wx.Dialog):
         lbl_off = wx.StaticText(self, label="Moat offset (mm)")
         lbl_off.SetToolTip(TIPS["offset"])
         grid.Add(lbl_off, 0, wx.ALIGN_CENTER_VERTICAL)
-        self.offset = wx.SpinCtrlDouble(self, min=0.0, max=2.0, inc=0.01, initial=0.20)
+        self.offset = wx.SpinCtrlDouble(self, min=0.0, max=2.0, inc=0.01, initial=0.0)
         self.offset.SetDigits(2)
         _tip(self.offset, TIPS["offset"])
         grid.Add(self.offset)
@@ -189,7 +193,7 @@ class SettingsDialog(wx.Dialog):
         lbl_mar.SetToolTip(TIPS["margin"])
         grid.Add(lbl_mar, 0, wx.ALIGN_CENTER_VERTICAL)
         self.margin = wx.SpinCtrlDouble(self, min=-5.0, max=10.0, inc=0.1,
-                                        initial=-0.10)
+                                        initial=0.0)
         self.margin.SetDigits(2)
         _tip(self.margin, TIPS["margin"])
         grid.Add(self.margin)
@@ -199,7 +203,7 @@ class SettingsDialog(wx.Dialog):
         grid.Add(lbl_fcu, 0, wx.ALIGN_CENTER_VERTICAL)
         self.frame_cu = wx.CheckBox(
             self, label="Follow the copper, not the board outline")
-        self.frame_cu.SetValue(True)
+        self.frame_cu.SetValue(False)
         self.frame_cu.SetToolTip(TIPS["frame_cu"])
         grid.Add(self.frame_cu)
         pane.Add(grid, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 10)
