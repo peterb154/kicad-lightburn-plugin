@@ -69,6 +69,40 @@ of mask openings so it never marks a bare pad.
 Uncheck **Invert** to emit positive copper artwork instead, for a
 spray-black / ablate-resist / etch workflow.
 
+## ComMarker Studio PNGs
+
+ComMarker Studio's vector hatch fill mangles the copper SVG, but it burns
+1-bit PNGs correctly. Tick **Also write 1-bit PNGs** and each side gets
+three (black = burn):
+
+- `<board>_<side>_Cu_<W>x<H>mm.png`: the copper, the same geometry as
+  `LB_<side>.svg`.
+- `<board>_<side>_Outline_<W>x<H>mm.png`: Edge.Cuts as 0.1 mm lines, for
+  red-light line-up.
+- `<board>_<side>_Pocket_<W>x<H>mm.png`: the board grown by *Pocket
+  clearance*, as a 0.15 mm line. Cut it through card on the bed and the
+  board drops into it.
+
+All the PNGs share one canvas centred on the drill/place origin, so they
+stack when imported with the same size and position. Studio ignores the
+PNG's DPI, so for every file type the size in its name as W × H and put it
+at **X = 0, Y = 0**, the centre of the field where the lens distorts
+least. Cut the pocket there, then burn each side there.
+
+The size in the name is the canvas times *Studio image scale* (default
+1.075): Studio burns images about 7% small (measured 0.930 on the 150 mm
+lens). Only the name is scaled, never the pixels. Not yet checked: a 100 mm
+square, a different Picture Attributes DPI, and the 70 mm lens.
+
+Studio settings that matter:
+
+- Picture Attributes: DPI = the file's DPI (25.4 / line interval, 1016 at
+  the default 0.025 mm); Negative Image off.
+- The material preset holds the power. The default "PCB Traces" preset is
+  60%; copper needs 100%.
+- Dwell time is time per pixel: 0.025 mm at 100 mm/s is 250 µs.
+- Field lens toggle **B = 150 mm**.
+
 ## Requirements
 
 - KiCad 10.x with its bundled Python

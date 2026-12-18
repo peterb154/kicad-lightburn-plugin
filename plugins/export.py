@@ -15,7 +15,7 @@ import pcbnew
 
 try:
     from . import plot, transform, drills, layers, inkscape, frame_check
-    from . import geometry
+    from . import geometry, raster
 except ImportError:
     import plot
     import transform
@@ -24,6 +24,7 @@ except ImportError:
     import inkscape
     import frame_check
     import geometry
+    import raster
 
 # Output lands in this subfolder of the board's own directory, so it follows
 # whichever board is open rather than pointing at one fixed path.
@@ -39,7 +40,9 @@ class Options(object):
                  frame_to_copper=False, do_front=True,
                  do_back=True, invert=True, do_drills=False, do_cuts=False,
                  do_registration=False, do_mask_f=False, do_mask_b=False,
-                 do_silk_f=False, do_silk_b=False, keep_intermediates=False):
+                 do_silk_f=False, do_silk_b=False, keep_intermediates=False,
+                 do_studio_png=False, line_interval_mm=0.025,
+                 studio_scale=1.075, pocket_clearance_mm=0.10):
         self.outdir = outdir
         self.offset_mm = offset_mm
         self.margin_mm = margin_mm
@@ -55,6 +58,10 @@ class Options(object):
         self.do_silk_f = do_silk_f
         self.do_silk_b = do_silk_b
         self.keep_intermediates = keep_intermediates
+        self.do_studio_png = do_studio_png
+        self.line_interval_mm = line_interval_mm
+        self.studio_scale = studio_scale
+        self.pocket_clearance_mm = pocket_clearance_mm
 
 
 def _positive_layer(board, layer_id, work, tag, purpose, mirror, produced,
@@ -90,8 +97,70 @@ def _warn_frame_short(board, layer, name, margin_mm, log):
         % (name, len(nets), ", ".join(nets)))
 
 
+def _board_name(board):
+    name = os.path.basename(board.GetFileName() or "")
+    return os.path.splitext(name)[0] or "board"
+
+
+class _Studio(object):
+    """The ComMarker Studio PNG settings shared by both sides."""
+
+    def __init__(self, board, opt, outline, log):
+        self.opt = opt
+        self.name = _board_name(board)
+        self.outline = outline
+        self.pocket = plot.board_outline_mm(board, opt.pocket_clearance_mm)
+        # Same canvas for both sides: it is symmetric about X=0, so the
+        # mirrored pocket gives the same box.
+        self.box = raster.canvas(self.pocket, opt.line_interval_mm)
+        log("Studio PNGs: canvas %.2f x %.2f mm, type %.2f x %.2f mm at "
+            "X=0 Y=0 (scale %.3f), %.0f DPI"
+            % (self.box[2], self.box[3], self.box[2] * opt.studio_scale,
+               self.box[3] * opt.studio_scale, opt.studio_scale,
+               raster.dpi(opt.line_interval_mm)))
+        if raster.off_centre(outline) > 0.10:
+            log("  NOTE: the drill/place origin is far from the board's "
+                "centre. The canvas is centred on the origin, so it is "
+                "larger than the board, and X=0 Y=0 in Studio is the origin, "
+                "not the board centre.")
+
+    def write(self, tag, art, mirror, work, log):
+        """The copper, outline and pocket PNGs for one side.
+
+        Their SVGs stay in `work` even with "Keep intermediate files": the
+        shared LightBurn page would be put on them and they would no longer
+        match the PNG canvas.
+        """
+        side = tag.split("_")[0]
+        outline, pocket = self.outline, self.pocket
+        if mirror:
+            outline = geometry.mirror_x0(outline)
+            pocket = geometry.mirror_x0(pocket)
+        svgs = (
+            ("Cu", raster.filled_svg(
+                art, os.path.join(work, tag + "_studio_cu.svg"), self.box)),
+            ("Outline", raster.line_svg(
+                outline, os.path.join(work, tag + "_studio_outline.svg"),
+                self.box, raster.OUTLINE_LINE_MM)),
+            ("Pocket", raster.line_svg(
+                pocket, os.path.join(work, tag + "_studio_pocket.svg"),
+                self.box, raster.POCKET_LINE_MM)),
+        )
+        pngs = []
+        for kind, svg in svgs:
+            png = os.path.join(work, raster.file_name(
+                self.name, side, kind, self.box, self.opt.studio_scale))
+            raster.to_png(svg, png, self.box, self.opt.line_interval_mm)
+            log("  -> %s" % os.path.basename(png))
+            pngs.append(png)
+        return pngs
+
+
 def _build(board, opt, work, log):
-    """Produce every SVG inside `work`. Returns (finals, all_files)."""
+    """Produce every output inside `work`. Returns (finals, pngs, all_files).
+
+    finals are the combined SVGs, pngs the Studio PNGs.
+    """
     # The board outline with no margin applied. This is what decides which
     # holes lie outside the board, so it must not move when the frame
     # options do.
@@ -123,6 +192,8 @@ def _build(board, opt, work, log):
     cuts_svg = plot.plot_layer(board, pcbnew.Edge_Cuts, work, "Edge_Cuts") \
         if opt.do_cuts else None
     finals, produced = [], ([cuts_svg] if cuts_svg else [])
+    pngs = []
+    studio = _Studio(board, opt, outline, log) if opt.do_studio_png else None
 
     for name, do_it, mirror in (("F.Cu", opt.do_front, False),
                                 ("B.Cu", opt.do_back, True)):
@@ -148,6 +219,8 @@ def _build(board, opt, work, log):
                st["subpaths"], st["copper_subpaths"]))
         if opt.invert and frame is None:
             _warn_frame_short(board, SIDES[name], name, opt.margin_mm, log)
+        if studio:
+            pngs.extend(studio.write(tag, art, mirror, work, log))
 
         srcs = [("copper", art)]
         # F.Mask/B.Mask are the mask OPENINGS -- the regions to ablate off a
@@ -194,7 +267,7 @@ def _build(board, opt, work, log):
         finals.append(combined)
         produced.extend([p for _, p in srcs] + [combined])
 
-    return finals, produced
+    return finals, pngs, produced + pngs
 
 
 def _share_page(finals, produced, log):
@@ -262,9 +335,9 @@ def run(board, opt, log=None):
 
     work = tempfile.mkdtemp(prefix="klb_out_")
     try:
-        finals, produced = _build(board, opt, work, log)
-        _share_page(finals, produced, log)
-        keep = produced if opt.keep_intermediates else finals
+        finals, pngs, produced = _build(board, opt, work, log)
+        _share_page(finals, [f for f in produced if f.endswith(".svg")], log)
+        keep = produced if opt.keep_intermediates else finals + pngs
         written = []
         for src in sorted(set(keep)):
             dst = os.path.join(opt.outdir, os.path.basename(src))
