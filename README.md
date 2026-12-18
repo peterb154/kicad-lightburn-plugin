@@ -11,7 +11,7 @@ Built for a ComMarker Omni XE (355nm UV galvo) driven from LightBurn.
 1. **Union** — KiCad plots traces as *stroked* paths with no fillable interior,
    one shape per segment and pad. `object-stroke-to-path` gives them real
    outlines, then `path-union` collapses them into a single path.
-2. **Dilate** — grows the copper outward by the moat offset (default 0.05mm). Keep
+2. **Dilate** — grows the copper outward by the moat offset (default 0, which skips this step). Keep
    it under half the smallest copper clearance, or the moat closes and the
    trace shorts to the pour.
 3. **Frame** — injects a frame at the bottom of the z-order: the board

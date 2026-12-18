@@ -27,7 +27,8 @@ TIPS = {
               "This is the knob for your laser kerf -- the beam ablates "
               "wider than the line it follows. It does not touch the board "
               "file, so you can retune it between burns without a round "
-              "trip through KiCad. 0.05mm is a reasonable start. Keep it "
+              "trip through KiCad. Start at 0: the gap is already KiCad's "
+              "clearance, and a UV spot is only ~0.02-0.03mm wide. Keep it "
               "under HALF the board's smallest copper clearance: the copper "
               "grows on both sides of a gap, so a bigger offset closes the "
               "moat and shorts the trace to the pour. Increase "
@@ -183,7 +184,7 @@ class SettingsDialog(wx.Dialog):
         lbl_off = wx.StaticText(self, label="Moat offset (mm)")
         lbl_off.SetToolTip(TIPS["offset"])
         grid.Add(lbl_off, 0, wx.ALIGN_CENTER_VERTICAL)
-        self.offset = wx.SpinCtrlDouble(self, min=0.0, max=2.0, inc=0.01, initial=0.05)
+        self.offset = wx.SpinCtrlDouble(self, min=0.0, max=2.0, inc=0.01, initial=0.0)
         self.offset.SetDigits(2)
         _tip(self.offset, TIPS["offset"])
         grid.Add(self.offset)
