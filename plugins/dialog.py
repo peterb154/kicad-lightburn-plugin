@@ -262,7 +262,7 @@ class SettingsDialog(wx.Dialog):
         studio.Add(self.studio, 0, wx.ALL, 3)
         sgrid = wx.FlexGridSizer(0, 2, 6, 8)
         self.interval = self._spin(sgrid, "Line interval (mm)", "interval",
-                                   0.005, 0.2, 0.005, 0.025, 3)
+                                   0.01, 0.2, 0.005, 0.025, 3)
         self.scale = self._spin(sgrid, "Studio image scale", "scale",
                                 0.5, 2.0, 0.001, 1.075, 3)
         self.pocket = self._spin(sgrid, "Pocket clearance (mm)", "pocket",

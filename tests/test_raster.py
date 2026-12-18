@@ -105,3 +105,13 @@ def test_line_png_size_and_dpi(tmp_path):
     assert data[24] == 1                 # bit depth
     rows = _rows(png)
     assert "0" in rows[len(rows) // 2]   # the left and right edges drawn
+
+
+def test_stale_names_other_sizes_only(tmp_path):
+    for n in ("b_F_Cu_10.00x10.00mm.png", "b_F_Cu_12.00x12.00mm.png",
+              "b_F_Pocket_12.00x12.00mm.png", "b_B_Cu_12.00x12.00mm.png",
+              "other_F_Cu_12.00x12.00mm.png", "b_F_Cu_notes.txt"):
+        (tmp_path / n).write_text("")
+    keep = [str(tmp_path / "b_F_Cu_10.00x10.00mm.png")]
+    assert raster.stale(str(tmp_path), "b", "F", keep) == [
+        "b_F_Cu_12.00x12.00mm.png", "b_F_Pocket_12.00x12.00mm.png"]

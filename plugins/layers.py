@@ -51,7 +51,7 @@ def _style(colour, filled):
 SKIP = ("defs", "namedview", "metadata", "title", "desc")
 
 
-def _strip_paint(el):
+def strip_paint(el):
     """Drop per-element paint so the layer group's colour is inherited.
 
     Transforms are left alone: an ancestor <g transform=...> is what carries
@@ -62,7 +62,7 @@ def _strip_paint(el):
     el.attrib.pop("fill", None)
     el.attrib.pop("stroke", None)
     for kid in el:
-        _strip_paint(kid)
+        strip_paint(kid)
 
 
 def _count(el):
@@ -103,7 +103,7 @@ def combine(sources, dst):
                 continue
             if el.tag.split("}")[-1] in SKIP:
                 continue
-            _strip_paint(el)
+            strip_paint(el)
             grp.append(el)          # keeps the subtree, and its transforms
             n += _count(el)
         counts[purpose] = n

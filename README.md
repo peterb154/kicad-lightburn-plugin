@@ -102,6 +102,13 @@ least. Then, at that spot:
    across a 50 mm board) is enough to feel.
 3. **Burn the copper** for each side with the board in the pocket.
 
+A board that isn't symmetric left to right has different F and B pockets:
+cut the B pocket before burning the back.
+
+The size is in the file name, so a new scale or clearance writes new names
+beside the old files. The export log warns and names any older ones; delete
+them so they can't be imported by mistake.
+
 The size in the name is the canvas times *Studio image scale* (default
 1.075): Studio burns images about 7% small (measured 0.930 on the 150 mm
 lens). Only the name is scaled, never the pixels. Not yet checked: a 100 mm

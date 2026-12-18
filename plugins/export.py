@@ -105,14 +105,16 @@ def _board_name(board):
 class _Studio(object):
     """The ComMarker Studio PNG settings shared by both sides."""
 
-    def __init__(self, board, opt, outline, log):
+    def __init__(self, board, opt, outline, frame, log):
         self.opt = opt
         self.name = _board_name(board)
         self.outline = outline
         self.pocket = plot.board_outline_mm(board, opt.pocket_clearance_mm)
         # Same canvas for both sides: it is symmetric about X=0, so the
-        # mirrored pocket gives the same box.
-        self.box = raster.canvas(self.pocket, opt.line_interval_mm)
+        # mirrored pocket gives the same box. A board-outline frame with a
+        # positive margin puts copper outside the pocket, so it counts too.
+        self.box = raster.canvas(self.pocket + (frame or []),
+                                 opt.line_interval_mm)
         log("Studio PNGs: canvas %.2f x %.2f mm, type %.2f x %.2f mm at "
             "X=0 Y=0 (scale %.3f), %.0f DPI"
             % (self.box[2], self.box[3], self.box[2] * opt.studio_scale,
@@ -193,7 +195,8 @@ def _build(board, opt, work, log):
         if opt.do_cuts else None
     finals, produced = [], ([cuts_svg] if cuts_svg else [])
     pngs = []
-    studio = _Studio(board, opt, outline, log) if opt.do_studio_png else None
+    studio = _Studio(board, opt, outline, frame, log) \
+        if opt.do_studio_png else None
 
     for name, do_it, mirror in (("F.Cu", opt.do_front, False),
                                 ("B.Cu", opt.do_back, True)):
@@ -289,6 +292,19 @@ def _share_page(finals, produced, log):
         % (box[2], box[3]))
 
 
+def _warn_stale_pngs(board, opt, pngs, log):
+    """Name older Studio PNGs left beside the new ones. Never deletes."""
+    if not pngs:
+        return
+    name = _board_name(board)
+    for side in ("F", "B"):
+        old = raster.stale(opt.outdir, name, side, pngs)
+        if old:
+            log("  WARNING: older %s-side Studio PNGs with other sizes are in "
+                "the output folder and must not be imported: %s"
+                % (side, ", ".join(old)))
+
+
 def default_outdir(board):
     """<board dir>/Production, or ~ if the board has never been saved."""
     base = os.path.dirname(board.GetFileName() or "") if board else ""
@@ -345,6 +361,7 @@ def run(board, opt, log=None):
             written.append(dst)
         if not opt.keep_intermediates:
             log("Wrote only the combined file(s); import these.")
+        _warn_stale_pngs(board, opt, pngs, log)
         return sorted(written)
     finally:
         shutil.rmtree(work, ignore_errors=True)

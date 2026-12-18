@@ -11,6 +11,7 @@ mirrored back files share the front's centre.
 All coordinates are mm relative to the aux origin, the same user units as
 every other SVG this plugin writes.
 """
+import glob
 import math
 import os
 import struct
@@ -30,6 +31,7 @@ POCKET_LINE_MM = 0.15    # a cut line through card
 # White border round the pocket, so its line is never clipped by the canvas
 # edge and a little copper past the board edge still fits.
 CANVAS_PAD_MM = 0.5
+KINDS = ("Cu", "Outline", "Pocket")
 
 
 def dpi(interval_mm):
@@ -91,7 +93,7 @@ def filled_svg(src, dst, box):
             continue
         if el.tag.split("}")[-1] in layers.SKIP:
             continue
-        layers._strip_paint(el)
+        layers.strip_paint(el)
         grp.append(el)
     ET.ElementTree(root).write(dst, xml_declaration=True, encoding="utf-8")
     return dst
@@ -107,6 +109,22 @@ def line_svg(rings, dst, box, width_mm):
     })
     ET.ElementTree(root).write(dst, xml_declaration=True, encoding="utf-8")
     return dst
+
+
+def stale(outdir, board, side, keep):
+    """This side's Studio PNGs in outdir other than the ones in keep.
+
+    The size is in the name, so a run with a new scale, clearance or board
+    shape leaves the old files beside the new ones, where they are easy to
+    import by mistake.
+    """
+    found = []
+    for kind in KINDS:
+        pat = "%s_%s_%s_*x*mm.png" % (glob.escape(board), side, kind)
+        found += glob.glob(os.path.join(glob.escape(outdir), pat))
+    keep = set(os.path.basename(k) for k in keep)
+    return sorted(os.path.basename(f) for f in found
+                  if os.path.basename(f) not in keep)
 
 
 def png_size(path):
