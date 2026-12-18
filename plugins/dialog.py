@@ -4,7 +4,9 @@ import wx
 
 INTRO = ("Plots the board's copper and turns it into laser artwork.\n"
          "LightBurn SVG: one LB_<side>.svg per side, each output kind in its "
-         "own colour so LightBurn puts it on its own layer.\n"
+         "own colour so LightBurn puts it on its own layer. Import only "
+         "that file: LightBurn centres each import, so importing parts "
+         "separately loses the shared origin.\n"
          "ComMarker Studio PNG: a copper and a pocket PNG per side; type the "
          "size in the file name and X=0 Y=0 for each. Hover any field for "
          "details.")

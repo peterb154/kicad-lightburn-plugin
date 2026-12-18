@@ -358,6 +358,9 @@ def run(board, opt, log=None):
             written.append(dst)
         if not opt.keep_intermediates and finals:
             log("Wrote only the combined file(s); import these.")
+        if pngs:
+            log("Import each PNG into Studio at the size in its name, at "
+                "X=0 Y=0. Cut the pocket and test-fit before burning copper.")
         _warn_stale_pngs(board, opt, pngs, log)
         return sorted(written)
     finally:
