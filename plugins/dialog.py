@@ -2,12 +2,12 @@
 
 import wx
 
-INTRO = ("Plots the board's copper and turns it into laser artwork for "
-         "LightBurn. Each output kind gets its own colour so LightBurn "
-         "assigns it to a separate layer.\n"
-         "Import the single LB_<side>.svg it writes -- LightBurn centres "
-         "each import, so importing parts separately loses the shared "
-         "origin. Hover any field for details.")
+INTRO = ("Plots the board's copper and turns it into laser artwork.\n"
+         "LightBurn SVG: one LB_<side>.svg per side, each output kind in its "
+         "own colour so LightBurn puts it on its own layer.\n"
+         "ComMarker Studio PNG: a copper and a pocket PNG per side; type the "
+         "size in the file name and X=0 Y=0 for each. Hover any field for "
+         "details.")
 
 TIPS = {
     "outdir": "Folder the SVGs are written to.\n\n"
@@ -116,12 +116,17 @@ TIPS = {
                 "ablate this pattern as an etch resist, then etch. The output "
                 "is a mask, NOT a finished board -- burning it expecting "
                 "isolation would remove exactly the copper you meant to keep.",
-    "studio": "Also write 1-bit PNGs for ComMarker Studio, three per side: "
-              "copper, board outline (for red-light line-up) and pocket (a "
-              "cut line in card the board drops into).\n\n"
-              "All of a side's PNGs share one canvas centred on the "
-              "drill/place origin. Studio ignores the PNG's DPI, so type the "
-              "size in the file name, and X=0 Y=0, for every file.",
+    "out_svg": "One LB_<side>.svg per side, with copper and the layers "
+               "ticked below, each in its own LightBurn colour.",
+    "out_png": "1-bit PNGs for ComMarker Studio, two per side: the copper, "
+               "and the pocket -- the board grown by the clearance, as a cut "
+               "line. Cut the pocket in card, run it as red light to line "
+               "up, and test-fit the board in it before burning copper.\n\n"
+               "Both share one canvas centred on the drill/place origin. "
+               "Studio ignores the PNG's DPI, so type the size in the file "
+               "name, and X=0 Y=0, for each file.\n\n"
+               "Drills, Edge.Cuts, registration, mask and silk are "
+               "LightBurn-only and are not written.",
     "interval": "Studio's line interval, in millimetres. One pixel per "
                 "line, so it sets the PNG's DPI (25.4 / interval). 0.025mm "
                 "is 1016 DPI; set Studio's Picture Attributes DPI to match.",
@@ -163,6 +168,17 @@ class SettingsDialog(wx.Dialog):
         intro = wx.StaticText(self, label=INTRO)
         intro.Wrap(620)
         pane.Add(intro, 0, wx.ALL, 10)
+
+        out = wx.StaticBoxSizer(wx.HORIZONTAL, self, "Output")
+        self.out_svg = wx.RadioButton(self, label="LightBurn SVG",
+                                      style=wx.RB_GROUP)
+        self.out_png = wx.RadioButton(self, label="ComMarker Studio PNG")
+        self.out_svg.SetValue(True)
+        for ctrl, key in ((self.out_svg, "out_svg"), (self.out_png, "out_png")):
+            ctrl.SetToolTip(TIPS[key])
+            ctrl.Bind(wx.EVT_RADIOBUTTON, self.on_output)
+            out.Add(ctrl, 0, wx.ALL, 6)
+        pane.Add(out, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 10)
 
         grid = wx.FlexGridSizer(0, 2, 6, 8)
         grid.AddGrowableCol(1, 1)
@@ -260,10 +276,7 @@ class SettingsDialog(wx.Dialog):
         mode.Add(pos_hint, 0, wx.BOTTOM, 3)
         pane.Add(mode, 0, wx.ALL | wx.EXPAND, 10)
 
-        studio = wx.StaticBoxSizer(wx.VERTICAL, self, "ComMarker Studio")
-        self.studio = wx.CheckBox(self, label="Also write 1-bit PNGs")
-        self.studio.SetToolTip(TIPS["studio"])
-        studio.Add(self.studio, 0, wx.ALL, 3)
+        studio = wx.StaticBoxSizer(wx.VERTICAL, self, "ComMarker Studio PNG")
         sgrid = wx.FlexGridSizer(0, 2, 6, 8)
         self.interval = self._spin(sgrid, "Line interval (mm)", "interval",
                                    0.01, 0.2, 0.005, 0.025, 3)
@@ -282,6 +295,7 @@ class SettingsDialog(wx.Dialog):
         btns = self.CreateButtonSizer(wx.OK | wx.CANCEL)
         if btns:
             pane.Add(btns, 0, wx.ALL | wx.ALIGN_RIGHT, 10)
+        self.on_output(None)
         self.SetSizerAndFit(pane)
         self.SetMinSize(self.GetSize())
 
@@ -289,12 +303,22 @@ class SettingsDialog(wx.Dialog):
         lbl = wx.StaticText(self, label=label)
         lbl.SetToolTip(TIPS[tip])
         grid.Add(lbl, 0, wx.ALIGN_CENTER_VERTICAL)
+        # One fixed width, or the field with fewer digits comes out narrower.
         ctrl = wx.SpinCtrlDouble(self, min=lo, max=hi, inc=inc,
-                                 initial=initial)
+                                 initial=initial, size=(110, -1))
         ctrl.SetDigits(digits)
         _tip(ctrl, TIPS[tip])
         grid.Add(ctrl)
         return ctrl
+
+    def on_output(self, _evt):
+        """Enable only what the chosen output writes."""
+        png = self.out_png.GetValue()
+        for ctrl in (self.drills, self.cuts, self.reg, self.maskf, self.maskb,
+                     self.silkf, self.silkb):
+            ctrl.Enable(not png)
+        for ctrl in (self.interval, self.scale, self.pocket):
+            ctrl.Enable(png)
 
     def on_browse(self, _evt):
         dlg = wx.DirDialog(self, "Output folder", self.dir_ctrl.GetValue())
@@ -317,7 +341,7 @@ class SettingsDialog(wx.Dialog):
             do_mask_f=self.maskf.GetValue(), do_mask_b=self.maskb.GetValue(),
             do_silk_f=self.silkf.GetValue(), do_silk_b=self.silkb.GetValue(),
             keep_intermediates=self.keep.GetValue(),
-            do_studio_png=self.studio.GetValue(),
+            output="png" if self.out_png.GetValue() else "svg",
             line_interval_mm=self.interval.GetValue(),
             studio_scale=self.scale.GetValue(),
             pocket_clearance_mm=self.pocket.GetValue())

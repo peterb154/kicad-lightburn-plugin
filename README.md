@@ -75,20 +75,21 @@ spray-black / ablate-resist / etch workflow.
 ## ComMarker Studio PNGs
 
 ComMarker Studio's vector hatch fill mangles the copper SVG, but it burns
-1-bit PNGs correctly. Tick **Also write 1-bit PNGs** and each side gets
-three (black = burn):
+1-bit PNGs correctly. Pick **Output: ComMarker Studio PNG** and each side
+gets two (black = burn), in place of the LightBurn SVG:
 
-- `<board>_<side>_Cu_<W>x<H>mm.png`: the copper, the same geometry as
-  `LB_<side>.svg`.
-- `<board>_<side>_Outline_<W>x<H>mm.png`: Edge.Cuts as 0.1 mm lines, for
-  red-light line-up.
+- `<board>_<side>_Cu_<W>x<H>mm.png`: the copper, the same geometry the SVG
+  would have.
 - `<board>_<side>_Pocket_<W>x<H>mm.png`: the board grown by *Pocket
   clearance*, as a 0.15 mm line. Cut it through card on the bed and the
-  board drops into it.
+  board drops into it; run it as red light to line up.
+
+Drills, Edge.Cuts, registration, mask and silk are LightBurn-only and are
+greyed out for this output.
 
 All the PNGs share one canvas centred on the drill/place origin, so they
 stack when imported with the same size and position. Studio ignores the
-PNG's DPI, so for every file type the size in its name as W × H and put it
+PNG's DPI, so for each file type the size in its name as W × H and put it
 at **X = 0, Y = 0**, the centre of the field where the lens distorts
 least. Then, at that spot:
 

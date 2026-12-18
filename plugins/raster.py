@@ -26,12 +26,15 @@ except ImportError:
 
 SVG_NS = "http://www.w3.org/2000/svg"
 
-OUTLINE_LINE_MM = 0.10   # thin enough to show the red-light line-up
-POCKET_LINE_MM = 0.15    # a cut line through card
+# The pocket is the cut line through card, and also what to run as red
+# light for the line-up.
+POCKET_LINE_MM = 0.15
 # White border round the pocket, so its line is never clipped by the canvas
 # edge and a little copper past the board edge still fits.
 CANVAS_PAD_MM = 0.5
-KINDS = ("Cu", "Outline", "Pocket")
+# Outline is no longer written (#13); it stays here so stale() still names
+# the old files.
+KINDS = ("Cu", "Pocket", "Outline")
 
 
 def dpi(interval_mm):
